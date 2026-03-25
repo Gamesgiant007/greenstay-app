@@ -1,5 +1,6 @@
 import streamlit as st
 import plotly.graph_objects as go
+import pandas as pd
 
 
 def clamp_non_negative(value: float) -> float:
@@ -35,12 +36,15 @@ with left_col:
 
     tier = st.selectbox("Loyalty tier", ["Silver 🥈", "Gold 🥇", "Platinum 💎"])
 
-    skip_housekeeping = st.checkbox("Skip daily housekeeping")
-    chose_vegan_meal = st.checkbox("Chose vegan / vegetarian meal")
-    arrived_public_transport = st.checkbox("Arrived by public transport")
-    declined_minibar = st.checkbox("Declined minibar")
-    reused_towels = st.checkbox("Reused towels (min 2 nights)")
-    chose_renewable_room = st.checkbox("Chose renewable-energy room")
+    with st.expander("Eco choices (each one earns more points)", expanded=True):
+        skip_housekeeping = st.checkbox("🧹 Skip daily housekeeping")
+        chose_vegan_meal = st.checkbox("🥗 Vegan / vegetarian meal")
+        arrived_public_transport = st.checkbox("🚆 Arrived by public transport")
+        declined_minibar = st.checkbox("🚫🍾 Declined minibar")
+        reused_towels = st.checkbox("♻️ Reused towels")
+        chose_renewable_room = st.checkbox("⚡ Renewable-energy room")
+
+        st.caption("Reused towels count when nights >= 2.")
 
 
 with right_col:
@@ -122,11 +126,46 @@ with right_col:
         + renewable_room_bonus
     )
 
-    # Metric cards (3 columns)
-    metric_col1, metric_col2, metric_col3 = st.columns(3, gap="large")
-    metric_col1.metric("Your CO2e", format_kg(guest_total))
+    total_baseline = baseline_total
+    total_guest = guest_total
+
+    savings_pct = (co2_saved / total_baseline) * 100 if total_baseline > 0 else 0
+
+    st.markdown("### Impact summary")
+
+    metric_col1, metric_col2, metric_col3, metric_col4 = st.columns(4, gap="large")
+    metric_col1.metric("Your CO2e", format_kg(total_guest))
     metric_col2.metric("CO2 Saved", f"{co2_saved:.2f} kg")
     metric_col3.metric("Points Earned 🏆", f"{int(round(total_points)):,}")
+    metric_col4.metric("Savings %", f"{savings_pct:.0f}%")
+
+    if savings_pct >= 90:
+        st.success(
+            f"🌟 Incredible! You reduced your stay's emissions by "
+            f"{savings_pct:.0f}%. Please connect with our front office team "
+            f"for your special gift to recognise your contribution to the "
+            f"environment."
+        )
+    elif savings_pct >= 60:
+        st.success(
+            f"😊 Great job! You reduced your stay's emissions by "
+            f"{savings_pct:.0f}%. Thank you for helping us protect the environment."
+        )
+    else:
+        st.info(
+            f"You’ve reduced your emissions by {savings_pct:.0f}%. "
+            f"Try one more green choice to unlock special recognition."
+        )
+
+    # Impact conversions
+    trees = co2_saved / 21 if co2_saved > 0 else 0.0
+    driving_km = co2_saved / 0.21 if co2_saved > 0 else 0.0
+    st.info(
+        f"Impact estimate for your CO2 saved: **{trees:.2f} trees** (÷ 21) and **{driving_km:.2f} km of driving** (÷ 0.21)."
+    )
+
+    st.divider()
+    st.markdown("### Baseline vs your stay")
 
     # Plotly grouped bar chart
     categories = ["Room energy", "Dining", "Transport", "Extras"]
@@ -134,8 +173,25 @@ with right_col:
     guest_by_category = [guest_room, guest_dining, guest_transport, guest_extras]
 
     fig = go.Figure()
-    fig.add_trace(go.Bar(name="Baseline", x=categories, y=baseline_by_category))
-    fig.add_trace(go.Bar(name="Guest (adjusted)", x=categories, y=guest_by_category))
+    baseline_color = "rgba(148, 163, 184, 0.45)"  # subtle grey
+    guest_accent_color = "rgba(34, 197, 94, 0.85)"  # green accent
+
+    fig.add_trace(
+        go.Bar(
+            name="Baseline",
+            x=categories,
+            y=baseline_by_category,
+            marker_color=baseline_color,
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            name="Guest (adjusted)",
+            x=categories,
+            y=guest_by_category,
+            marker_color=guest_accent_color,
+        )
+    )
     fig.update_layout(
         barmode="group",
         title="Baseline vs Guest CO2e by Category",
@@ -147,34 +203,37 @@ with right_col:
     )
     st.plotly_chart(fig, use_container_width=True)
 
-    # Points breakdown table
-    breakdown_rows = [
-        ("Base points", f"{co2_saved:.2f} * 10 * {tier_multiplier:.2f}", f"{base_points:.1f}"),
-        ("Skip daily housekeeping", f"{'20 pts/night'} * {int(nights)}", f"{skip_housekeeping_bonus:.0f}"),
-        ("Vegan / vegetarian meal", f"{'50 pts/meal'} * {int(meals)}", f"{vegan_meal_bonus:.0f}"),
-        ("Public transport", "120 pts", f"{public_transport_bonus:.0f}"),
-        ("Declined minibar", "40 pts", f"{no_minibar_bonus:.0f}"),
-        ("Reused towels (nights >= 2)", f"{'15 pts/night'} * {int(nights)}", f"{reused_towels_bonus:.0f}"),
-        ("Renewable-energy room", "100 pts", f"{renewable_room_bonus:.0f}"),
-        ("Total points", "Sum of base + bonuses", f"{total_points:.1f}"),
-    ]
-
-    breakdown_md = [
-        "| Points item | Calculation | Points |",
-        "|---|---:|---:|",
-    ]
-    for item, calc, pts in breakdown_rows:
-        breakdown_md.append(f"| {item} | {calc} | {pts} |")
-
+    st.divider()
     st.markdown("### Points breakdown")
-    st.markdown("\n".join(breakdown_md))
 
-    # Impact conversions
-    trees = co2_saved / 21 if co2_saved > 0 else 0.0
-    driving_km = co2_saved / 0.21 if co2_saved > 0 else 0.0
-    st.info(
-        f"Impact estimate for your CO2 saved: **{trees:.2f} trees** (÷ 21) and **{driving_km:.2f} km of driving** (÷ 0.21)."
+    formula_points = base_points  # CO2 saved × rate × tier
+    bonus = (
+        skip_housekeeping_bonus
+        + vegan_meal_bonus
+        + public_transport_bonus
+        + no_minibar_bonus
+        + reused_towels_bonus
+        + renewable_room_bonus
     )
+
+    breakdown_df = pd.DataFrame(
+        [
+            {
+                "Component": "Formula points (CO2 saved × rate × tier)",
+                "Points": int(formula_points),
+            },
+            {"Component": "Eco-action bonuses", "Points": int(bonus)},
+            {"Component": "Total loyalty points", "Points": total_points},
+        ]
+    )
+
+    table_col_left, table_col_mid, table_col_right = st.columns([0.18, 0.64, 0.18], gap="large")
+    with table_col_mid:
+        st.dataframe(
+            breakdown_df.style.format({"Points": "{:.0f}"}),
+            hide_index=True,
+            use_container_width=True,
+        )
 
     st.divider()
     st.caption("Built by Jayant · Sustainability Procurement Analyst & AI Champion 🌱")
