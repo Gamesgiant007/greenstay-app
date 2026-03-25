@@ -1,6 +1,77 @@
 import streamlit as st
 import plotly.graph_objects as go
-import pandas as pd
+
+st.markdown(
+    """
+    <style>
+      /* Page background and default text */
+      body { background: #0e1117; color: #ffffff; }
+      .stApp { background: #0e1117; color: #ffffff; }
+
+      /* Section headings */
+      h2, h3 { color: #43a047 !important; font-weight: bold !important; }
+
+      /* Inputs panel card */
+      .inputs-card {
+        background: #182c20;
+        border: 1px solid #2e7d32;
+        border-radius: 10px;
+        padding: 16px;
+      }
+      .inputs-title {
+        color: #43a047;
+        font-weight: bold;
+        font-size: 20px;
+        margin-bottom: 10px;
+      }
+
+      /* Input widgets */
+      div[data-testid="stNumberInput"] input {
+        background: #182c20 !important;
+        border: 1px solid #2e7d32 !important;
+        border-radius: 8px !important;
+        color: #ffffff !important;
+      }
+      div[data-testid="stSlider"] input[type="range"] {
+        accent-color: #2e7d32 !important;
+      }
+      div[data-testid="stSelectbox"] select,
+      div[data-baseweb="select"] select {
+        background: #182c20 !important;
+        border: 1px solid #2e7d32 !important;
+        border-radius: 8px !important;
+        color: #ffffff !important;
+      }
+      div[data-testid="stSelectbox"] button,
+      div[data-baseweb="select"] button {
+        background: #182c20 !important;
+        border: 1px solid #2e7d32 !important;
+        border-radius: 8px !important;
+        color: #ffffff !important;
+      }
+
+      /* Eco choices expander */
+      div[data-testid="stExpander"] {
+        background: #0f1f13 !important;
+        border: 1px solid #43a047 !important;
+        border-radius: 8px !important;
+        padding: 8px !important;
+      }
+
+      /* Success/info banners */
+      div[role="alert"] {
+        background: #1b5e20 !important;
+        border-left: 4px solid #43a047 !important;
+        border-radius: 6px !important;
+        color: #ffffff !important;
+      }
+
+      /* Points breakdown table */
+      table { color: #ffffff; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 def clamp_non_negative(value: float) -> float:
@@ -16,35 +87,39 @@ st.set_page_config(page_title="GreenStay Carbon & Loyalty Estimator", layout="wi
 st.title("🌿 GreenStay Carbon & Loyalty Estimator")
 st.caption("Demo app that estimates your guest CO2e and loyalty points from eco-friendly choices.")
 
-left_col, right_col = st.columns([0.35, 0.65], gap="large")
+left_col, right_col = st.columns([1, 2], gap="large")
 
 with left_col:
-    st.markdown("### Your inputs")
+    with st.container():
+        st.markdown("<div class='inputs-card'>", unsafe_allow_html=True)
+        st.markdown("<div class='inputs-title'>Your Inputs</div>", unsafe_allow_html=True)
 
-    nights = st.number_input("Nights", min_value=1, max_value=30, value=2, step=1)
+        nights = st.number_input("Nights", min_value=1, max_value=30, value=2, step=1)
 
-    meals_max = int(nights * 3)
-    meals_default = int(nights * 2)
-    meals = st.slider(
-        "Meals",
-        min_value=1,
-        max_value=meals_max,
-        value=min(meals_default, meals_max),
-        step=1,
-        key=f"meals_slider_{int(nights)}",
-    )
+        meals_max = int(nights * 3)
+        meals_default = int(nights * 2)
+        meals = st.slider(
+            "Meals",
+            min_value=1,
+            max_value=meals_max,
+            value=min(meals_default, meals_max),
+            step=1,
+            key=f"meals_slider_{int(nights)}",
+        )
 
-    tier = st.selectbox("Loyalty tier", ["Silver 🥈", "Gold 🥇", "Platinum 💎"])
+        tier = st.selectbox("Loyalty tier", ["Silver 🥈", "Gold 🥇", "Platinum 💎"])
 
-    with st.expander("Eco choices (each one earns more points)", expanded=True):
-        skip_housekeeping = st.checkbox("🧹 Skip daily housekeeping")
-        chose_vegan_meal = st.checkbox("🥗 Vegan / vegetarian meal")
-        arrived_public_transport = st.checkbox("🚆 Arrived by public transport")
-        declined_minibar = st.checkbox("🚫🍾 Declined minibar")
-        reused_towels = st.checkbox("♻️ Reused towels")
-        chose_renewable_room = st.checkbox("⚡ Renewable-energy room")
+        with st.expander("Eco choices (each one earns more points)", expanded=True):
+            skip_housekeeping = st.checkbox("🧹 Skip daily housekeeping")
+            chose_vegan_meal = st.checkbox("🥗 Vegan / vegetarian meal")
+            arrived_public_transport = st.checkbox("🚆 Arrived by public transport")
+            declined_minibar = st.checkbox("🚫🍾 Declined minibar")
+            reused_towels = st.checkbox("♻️ Reused towels")
+            chose_renewable_room = st.checkbox("⚡ Renewable-energy room")
 
-        st.caption("Reused towels count when nights >= 2.")
+            st.caption("Reused towels count when nights >= 2.")
+
+        st.markdown("</div>", unsafe_allow_html=True)
 
 
 with right_col:
@@ -131,13 +206,39 @@ with right_col:
 
     savings_pct = (co2_saved / total_baseline) * 100 if total_baseline > 0 else 0
 
-    st.markdown("### Impact summary")
+    st.markdown("## Impact Summary")
 
-    metric_col1, metric_col2, metric_col3, metric_col4 = st.columns(4, gap="large")
-    metric_col1.metric("Your CO2e", format_kg(total_guest))
-    metric_col2.metric("CO2 Saved", f"{co2_saved:.2f} kg")
-    metric_col3.metric("Points Earned 🏆", f"{int(round(total_points)):,}")
-    metric_col4.metric("Savings %", f"{savings_pct:.0f}%")
+    st.markdown(
+        f"""
+        <div style="display:flex; gap:12px; margin-bottom:16px;">
+          <div style="flex:1; background:#1b3a22; border:1px solid #2e7d32;
+            border-radius:10px; padding:16px; text-align:center;">
+            <div style="color:#aaaaaa; font-size:13px;">Your CO2e</div>
+            <div style="color:white; font-size:28px; font-weight:bold;">
+              {total_guest:.1f} kg</div>
+          </div>
+          <div style="flex:1; background:#1b3a22; border:1px solid #2e7d32;
+            border-radius:10px; padding:16px; text-align:center;">
+            <div style="color:#aaaaaa; font-size:13px;">CO2 Saved</div>
+            <div style="color:white; font-size:28px; font-weight:bold;">
+              {co2_saved:.1f} kg</div>
+          </div>
+          <div style="flex:1; background:#1b3a22; border:1px solid #2e7d32;
+            border-radius:10px; padding:16px; text-align:center;">
+            <div style="color:#aaaaaa; font-size:13px;">Points Earned 🏆</div>
+            <div style="color:white; font-size:28px; font-weight:bold;">
+              {total_points:,}</div>
+          </div>
+          <div style="flex:1; background:#1b3a22; border:1px solid #2e7d32;
+            border-radius:10px; padding:16px; text-align:center;">
+            <div style="color:#aaaaaa; font-size:13px;">Savings %</div>
+            <div style="color:white; font-size:28px; font-weight:bold;">
+              {savings_pct:.0f}%</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     if savings_pct >= 90:
         st.success(
@@ -160,12 +261,9 @@ with right_col:
     # Impact conversions
     trees = co2_saved / 21 if co2_saved > 0 else 0.0
     driving_km = co2_saved / 0.21 if co2_saved > 0 else 0.0
-    st.info(
-        f"Impact estimate for your CO2 saved: **{trees:.2f} trees** (÷ 21) and **{driving_km:.2f} km of driving** (÷ 0.21)."
-    )
 
     st.divider()
-    st.markdown("### Baseline vs your stay")
+    st.markdown("## Baseline vs your stay")
 
     # Plotly grouped bar chart
     categories = ["Room energy", "Dining", "Transport", "Extras"]
@@ -173,24 +271,12 @@ with right_col:
     guest_by_category = [guest_room, guest_dining, guest_transport, guest_extras]
 
     fig = go.Figure()
-    baseline_color = "rgba(148, 163, 184, 0.45)"  # subtle grey
-    guest_accent_color = "rgba(34, 197, 94, 0.85)"  # green accent
+    baseline_color = "#546e7a"  # subtle grey
+    guest_accent_color = "#2e7d32"  # green accent
 
+    fig.add_trace(go.Bar(name="Baseline", x=categories, y=baseline_by_category, marker_color=baseline_color))
     fig.add_trace(
-        go.Bar(
-            name="Baseline",
-            x=categories,
-            y=baseline_by_category,
-            marker_color=baseline_color,
-        )
-    )
-    fig.add_trace(
-        go.Bar(
-            name="Guest (adjusted)",
-            x=categories,
-            y=guest_by_category,
-            marker_color=guest_accent_color,
-        )
+        go.Bar(name="Guest (adjusted)", x=categories, y=guest_by_category, marker_color=guest_accent_color)
     )
     fig.update_layout(
         barmode="group",
@@ -200,11 +286,16 @@ with right_col:
         legend_title_text="Scenario",
         margin=dict(l=20, r=20, t=60, b=20),
         height=420,
+        paper_bgcolor="#0e1117",
+        plot_bgcolor="#111a14",
+        font=dict(color="#ffffff"),
+        xaxis=dict(gridcolor="#1e3a1e", tickfont=dict(color="#ffffff"), title_font=dict(color="#ffffff")),
+        yaxis=dict(gridcolor="#1e3a1e", tickfont=dict(color="#ffffff"), title_font=dict(color="#ffffff")),
     )
     st.plotly_chart(fig, use_container_width=True)
 
     st.divider()
-    st.markdown("### Points breakdown")
+    st.markdown("## Points Breakdown")
 
     formula_points = base_points  # CO2 saved × rate × tier
     bonus = (
@@ -216,25 +307,54 @@ with right_col:
         + renewable_room_bonus
     )
 
-    breakdown_df = pd.DataFrame(
-        [
-            {
-                "Component": "Formula points (CO2 saved × rate × tier)",
-                "Points": int(formula_points),
-            },
-            {"Component": "Eco-action bonuses", "Points": int(bonus)},
-            {"Component": "Total loyalty points", "Points": total_points},
-        ]
+    st.markdown(
+        f"""
+        <table style="width:100%; border-collapse:collapse;
+          border:1px solid #2e7d32;">
+          <thead>
+            <tr style="background:#1b5e20;">
+              <th style="padding:12px; text-align:left; color:white;">
+                Component</th>
+              <th style="padding:12px; text-align:right; color:white;">
+                Points</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:#1c2b1c;">
+              <td style="padding:10px; color:white;">
+                Formula pts (CO2 saved × 10 × tier multiplier)</td>
+              <td style="padding:10px; text-align:right; color:#81c784;">
+                {int(formula_points):,}</td>
+            </tr>
+            <tr style="background:#182c20;">
+              <td style="padding:10px; color:white;">
+                Eco-action bonuses</td>
+              <td style="padding:10px; text-align:right; color:#81c784;">
+                {int(bonus):,}</td>
+            </tr>
+            <tr style="background:#1b5e20;">
+              <td style="padding:10px; color:white; font-weight:bold;">
+                Total loyalty points</td>
+              <td style="padding:10px; text-align:right; color:white;
+                font-weight:bold; font-size:18px;">{total_points:,}</td>
+            </tr>
+          </tbody>
+        </table>
+        """,
+        unsafe_allow_html=True,
     )
 
-    table_col_left, table_col_mid, table_col_right = st.columns([0.18, 0.64, 0.18], gap="large")
-    with table_col_mid:
-        st.dataframe(
-            breakdown_df.style.format({"Points": "{:.0f}"}),
-            hide_index=True,
-            use_container_width=True,
-        )
+    st.markdown(
+        f"<div style='color:#6b7280; font-size:12px; margin-top:10px;'>"
+        f"Impact estimate for your CO2 saved: {trees:.2f} trees (÷ 21) and {driving_km:.2f} km of driving (÷ 0.21)."
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
-    st.divider()
-    st.caption("Built by Jayant · Sustainability Procurement Analyst & AI Champion 🌱")
+    st.markdown(
+        "<div style='text-align:center; color:#6b7280; margin-top:18px;'>"
+        "Built by Jayant · Sustainability Procurement Analyst & AI Champion 🌱"
+        "</div>",
+        unsafe_allow_html=True,
+    )
 
